@@ -29,7 +29,7 @@ The plugin uses WooCommerce product APIs and keeps product data in WooCommerce. 
 
 = Source code and development =
 
-All JavaScript and CSS shipped with the plugin is the original, unminified, human-readable source loaded directly by WordPress. The plugin has no compiled frontend bundles and requires no build step. Development and optional formatting instructions are included in DEVELOPMENT.md.
+All JavaScript and CSS shipped with the plugin is the original, unminified, human-readable source loaded directly by WordPress. The plugin has no compiled frontend bundles and requires no build step. Development and optional formatting instructions are included in CONTRIBUTING.md.
 
 The complete, publicly maintained source code is available at https://github.com/stillgrey213/stillgrey-product-studio.
 

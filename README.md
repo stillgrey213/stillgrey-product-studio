@@ -28,7 +28,7 @@ A focused, user-friendly WordPress admin workspace for creating and editing WooC
 
 The JavaScript and CSS distributed with the plugin are the original, unminified, human-readable source files loaded by WordPress. There is no compiled frontend bundle and no build step is required.
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for optional formatting instructions.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for optional formatting instructions.
 
 ## License
 
