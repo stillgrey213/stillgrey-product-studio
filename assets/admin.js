@@ -1207,6 +1207,11 @@
           __("Choose image for %s", "stillgrey-product-studio"),
           title,
         );
+        /* translators: %s: variation name. */
+        const variationSkuLabel = sprintf(
+          __("SKU for %s", "stillgrey-product-studio"),
+          title,
+        );
         const variationImage = variation.image
           ? `<img src="${escapeHtml(variation.image)}" alt="">`
           : `<svg><use href="#sgps-icon-image"></use></svg>`;
@@ -1269,9 +1274,10 @@
                 value="${Number(variation.stock_quantity || 0)}">
             </div>
             <div class="sgps-variation-field">
-              <label>${escapeHtml(__("SKU", "stillgrey-product-studio"))}</label>
+              <label>${escapeHtml(__("Variation SKU", "stillgrey-product-studio"))}</label>
               <input data-field="sku" value="${escapeHtml(variation.sku)}"
-                placeholder="${escapeHtml(__("Optional", "stillgrey-product-studio"))}">
+                aria-label="${escapeHtml(variationSkuLabel)}"
+                placeholder="${escapeHtml(__("Optional unique SKU", "stillgrey-product-studio"))}">
             </div>
             <button class="sgps-icon-button" type="button" data-action="remove-variation"
               data-index="${index}" aria-label="${escapeHtml(__("Remove variation", "stillgrey-product-studio"))}">
@@ -1369,6 +1375,35 @@
         "error",
       );
       return;
+    }
+    const attributeNames = state.current.attributes.map((attribute) =>
+      slug(attribute.name),
+    );
+    if (new Set(attributeNames).size !== attributeNames.length) {
+      notify(
+        __(
+          "Attribute names must be unique. Add new values as options in the existing attribute.",
+          "stillgrey-product-studio",
+        ),
+        "error",
+      );
+      return;
+    }
+    for (const attribute of state.current.attributes) {
+      const optionKeys = attribute.values.map((value) =>
+        String(value).trim().toLocaleLowerCase(),
+      );
+      if (new Set(optionKeys).size !== optionKeys.length) {
+        /* translators: %s: product attribute name. */
+        notify(
+          sprintf(
+            __("Options in %s must be unique.", "stillgrey-product-studio"),
+            attribute.name,
+          ),
+          "error",
+        );
+        return;
+      }
     }
     const existing = new Map(
       state.current.variations.map((variation) => [
@@ -1554,6 +1589,44 @@
     $("[data-error-for=name]").textContent = errors.name || "";
     if (errors.name) nameField.focus();
 
+    const skuOwners = [
+      ...(product.sku
+        ? [
+            {
+              sku: product.sku,
+              label: __("Product SKU", "stillgrey-product-studio"),
+            },
+          ]
+        : []),
+      ...(product.variations || [])
+        .filter((variation) => variation.sku)
+        .map((variation) => ({
+          sku: variation.sku,
+          label: variationTitle(variation),
+        })),
+    ];
+    const seenSkus = new Map();
+    for (const owner of skuOwners) {
+      const key = owner.sku.toLocaleLowerCase();
+      if (seenSkus.has(key)) {
+        /* translators: 1: SKU value, 2: first product or variation, 3: second product or variation. */
+        notify(
+          sprintf(
+            __(
+              'SKU "%1$s" is used by both %2$s and %3$s. Every SKU must be unique.',
+              "stillgrey-product-studio",
+            ),
+            owner.sku,
+            seenSkus.get(key),
+            owner.label,
+          ),
+          "error",
+        );
+        return false;
+      }
+      seenSkus.set(key, owner.label);
+    }
+
     if (config.tierPricingAvailable) {
       const tierGroups = [
         {
@@ -1669,7 +1742,6 @@
   }
 
   async function openProduct(id) {
-    setView("editor");
     $("[data-page-title]").textContent = __(
       "Loading product…",
       "stillgrey-product-studio",
@@ -1677,6 +1749,7 @@
     try {
       const result = await api("get_product", { id });
       fillProductForm(result.product);
+      setView("editor");
       $("[data-page-title]").textContent = __(
         "Edit product",
         "stillgrey-product-studio",

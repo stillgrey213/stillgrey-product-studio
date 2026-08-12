@@ -3,7 +3,7 @@
  * Plugin Name: Stillgrey Design Product Studio for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
  * Description: A focused, user-friendly workspace for creating and editing WooCommerce products and variations.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Stillgrey Design
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/includes/class-sgps-tiered-pricing-integration.php';
 
 final class SGPS_Product_Manager {
-    public const VERSION = '1.1.0';
+    public const VERSION = '1.1.1';
     private const PAGE_SLUG = 'stillgrey-product-studio';
     private const NONCE_ACTION = 'sgps_admin';
 
@@ -717,6 +717,11 @@ final class SGPS_Product_Manager {
 
         $existing_type = $existing_product instanceof WC_Product ? $existing_product->get_type() : '';
 
+        if ($type === 'variable') {
+            self::validate_variable_product_payload($payload);
+        }
+        self::validate_product_skus($product_id, $payload);
+
         if (SGPS_Tiered_Pricing_Integration::is_available()) {
             SGPS_Tiered_Pricing_Integration::validate_for_product($product_id, (array) ($payload['tier_prices'] ?? []));
             foreach ((array) ($payload['variations'] ?? []) as $variation_row) {
@@ -815,6 +820,129 @@ final class SGPS_Product_Manager {
         }
 
         return $product;
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function validate_product_skus(int $product_id, array $payload): void {
+        $entries = [];
+        $product_sku = isset($payload['sku']) && is_string($payload['sku']) ? sanitize_text_field($payload['sku']) : '';
+        if ($product_sku !== '') {
+            $entries[] = [
+                'sku'      => $product_sku,
+                'owner_id' => $product_id,
+                'label'    => __('the product', 'stillgrey-product-studio'),
+            ];
+        }
+
+        foreach ((array) ($payload['variations'] ?? []) as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $sku = isset($row['sku']) && is_string($row['sku']) ? sanitize_text_field($row['sku']) : '';
+            if ($sku === '') {
+                continue;
+            }
+            $variation_id = absint($row['id'] ?? 0);
+            if ($variation_id && (!$product_id || (int) wp_get_post_parent_id($variation_id) !== $product_id)) {
+                $variation_id = 0;
+            }
+            $entries[] = [
+                'sku'      => $sku,
+                'owner_id' => $variation_id,
+                'label'    => __('a variation', 'stillgrey-product-studio'),
+            ];
+        }
+
+        $seen = [];
+        foreach ($entries as $entry) {
+            $key = strtolower($entry['sku']);
+            if (isset($seen[$key])) {
+                $message = sprintf(
+                    /* translators: 1: SKU value, 2: first SKU owner, 3: second SKU owner. */
+                    __('SKU "%1$s" is used by both %2$s and %3$s. Every SKU must be unique.', 'stillgrey-product-studio'),
+                    $entry['sku'],
+                    $seen[$key],
+                    $entry['label']
+                );
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The AJAX response is JSON encoded and the client escapes the message before rendering.
+                throw new InvalidArgumentException($message);
+            }
+            $seen[$key] = $entry['label'];
+
+            $existing_owner_id = wc_get_product_id_by_sku($entry['sku']);
+            if ($existing_owner_id && $existing_owner_id !== $entry['owner_id']) {
+                $message = sprintf(
+                    /* translators: %s: SKU value. */
+                    __('SKU "%s" is already used by another product or variation. Enter a different SKU.', 'stillgrey-product-studio'),
+                    $entry['sku']
+                );
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The AJAX response is JSON encoded and the client escapes the message before rendering.
+                throw new InvalidArgumentException($message);
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $payload */
+    private static function validate_variable_product_payload(array $payload): void {
+        $attribute_names = [];
+        foreach ((array) ($payload['attributes'] ?? []) as $attribute) {
+            if (!is_array($attribute)) {
+                continue;
+            }
+            $name = isset($attribute['name']) && is_string($attribute['name']) ? sanitize_text_field($attribute['name']) : '';
+            if ($name === '') {
+                continue;
+            }
+            $name_key = sanitize_title($name);
+            if (isset($attribute_names[$name_key])) {
+                $message = __('Attribute names must be unique. Add new values as options in the existing attribute.', 'stillgrey-product-studio');
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The AJAX response is JSON encoded and the client escapes the message before rendering.
+                throw new InvalidArgumentException($message);
+            }
+            $attribute_names[$name_key] = true;
+
+            $option_keys = [];
+            foreach ((array) ($attribute['values'] ?? []) as $value) {
+                if (!is_string($value)) {
+                    continue;
+                }
+                $option_key = strtolower(sanitize_text_field($value));
+                if ($option_key !== '' && isset($option_keys[$option_key])) {
+                    $message = sprintf(
+                        /* translators: %s: product attribute name. */
+                        __('Options in %s must be unique.', 'stillgrey-product-studio'),
+                        $name
+                    );
+                    // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The AJAX response is JSON encoded and the client escapes the message before rendering.
+                    throw new InvalidArgumentException($message);
+                }
+                if ($option_key !== '') {
+                    $option_keys[$option_key] = true;
+                }
+            }
+        }
+
+        $combination_keys = [];
+        foreach ((array) ($payload['variations'] ?? []) as $variation) {
+            if (!is_array($variation) || !isset($variation['attributes']) || !is_array($variation['attributes'])) {
+                continue;
+            }
+            $combination = [];
+            foreach ($variation['attributes'] as $name => $value) {
+                if (!is_string($name) || !is_string($value)) {
+                    continue;
+                }
+                $combination[sanitize_title($name)] = strtolower(sanitize_text_field($value));
+            }
+            ksort($combination);
+            $combination_key = wp_json_encode($combination);
+            if (isset($combination_keys[$combination_key])) {
+                $message = __('Duplicate variation combinations are not allowed.', 'stillgrey-product-studio');
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The AJAX response is JSON encoded and the client escapes the message before rendering.
+                throw new InvalidArgumentException($message);
+            }
+            $combination_keys[$combination_key] = true;
+        }
     }
 
     /** @param WC_Product|WC_Product_Variation $product @param array<string, mixed> $payload */

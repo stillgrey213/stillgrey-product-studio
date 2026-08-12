@@ -4,7 +4,7 @@ Tags: woocommerce, products, inventory, variations, product management
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.0
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,6 +63,13 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.1.1 =
+
+* Made each variation SKU field explicit and preserved existing variation SKUs when generating an additional option.
+* Added clear validation for duplicate SKUs, attribute names, attribute options and variation combinations.
+* Kept the catalogue visible until the selected product is fully loaded, preventing stale product details from flashing in the editor.
+* Replaced the T-shirt product-name placeholder with store-neutral wording.
 
 = 1.1.0 =
 

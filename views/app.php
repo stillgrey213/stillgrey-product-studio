@@ -187,7 +187,7 @@ $sgps_height_label = sprintf(__('Height (%s)', 'stillgrey-product-studio'), $sgp
                             </div>
                             <div class="sgps-field">
                                 <label for="sgps-name"><?php esc_html_e('Product name', 'stillgrey-product-studio'); ?> <em>*</em></label>
-                                <input id="sgps-name" name="name" type="text" required placeholder="<?php esc_attr_e('e.g. Classic T-Shirt', 'stillgrey-product-studio'); ?>">
+                                <input id="sgps-name" name="name" type="text" required placeholder="<?php esc_attr_e('Enter product name', 'stillgrey-product-studio'); ?>">
                                 <p class="sgps-field__error" data-error-for="name"></p>
                             </div>
                             <div class="sgps-field">
