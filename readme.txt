@@ -4,7 +4,7 @@ Tags: woocommerce, products, inventory, variations, product management
 Requires at least: 6.5
 Tested up to: 7.0
 Requires PHP: 8.0
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,8 @@ Use it to:
 * Build reusable product structures from quick templates.
 * Generate and edit variations, including their individual images, without moving between multiple WooCommerce panels.
 * Save new products as drafts before publishing.
+* Open the same product tools from a storefront product page when you are signed in with permission to edit it.
+* Update categories, tags, the main image, gallery photos and variation images from the frontend quick editor.
 
 The plugin uses WooCommerce product APIs and keeps product data in WooCommerce. It does not create a separate catalogue, connect to an external service or collect analytics.
 
@@ -43,6 +45,9 @@ If Tiered Pricing Table for WooCommerce by U2Code is already active, Product Stu
 2. Upload the plugin ZIP from Plugins > Add New > Upload Plugin, or install it from the WordPress.org plugin directory.
 3. Activate Stillgrey Design Product Studio for WooCommerce.
 4. Open Product Studio from the WordPress admin menu.
+5. To edit from the storefront, open a simple or variable product while signed in and select Edit product or Quick edit product.
+
+If the earlier standalone Stillgrey Frontend Product Editor plugin is active, deactivate it after installing Product Studio 1.2.0. Frontend editing is now included in Product Studio.
 
 == Frequently Asked Questions ==
 
@@ -63,6 +68,14 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.2.0 =
+
+* Integrated the frontend quick editor into Stillgrey Design Product Studio.
+* Added frontend category and product-tag selection, including category and tag creation for authorised users.
+* Added frontend main-image, gallery and variation-image selection through the WordPress media library.
+* Reused the same WooCommerce save path, permissions and variation/SKU validation in the admin and frontend editors.
+* Added a compatibility notice when the earlier standalone frontend editor is still active.
 
 = 1.1.1 =
 

@@ -3,7 +3,7 @@
  * Plugin Name: Stillgrey Design Product Studio for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
  * Description: A focused, user-friendly workspace for creating and editing WooCommerce products and variations.
- * Version: 1.1.1
+ * Version: 1.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Stillgrey Design
@@ -21,15 +21,21 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/includes/class-sgps-tiered-pricing-integration.php';
 
 final class SGPS_Product_Manager {
-    public const VERSION = '1.1.1';
+    public const VERSION = '1.2.0';
     private const PAGE_SLUG = 'stillgrey-product-studio';
     private const NONCE_ACTION = 'sgps_admin';
+    private static int $frontend_product_id = 0;
 
     public static function boot(): void {
         add_action('admin_menu', [__CLASS__, 'register_menu']);
         add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_assets']);
+        add_action('admin_notices', [__CLASS__, 'standalone_frontend_notice']);
+        add_action('wp', [__CLASS__, 'detect_frontend_product']);
+        add_action('admin_bar_menu', [__CLASS__, 'add_frontend_toolbar_button'], 999);
+        add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_frontend_assets']);
+        add_action('wp_footer', [__CLASS__, 'render_frontend_editor']);
 
-        foreach (['bootstrap', 'list_products', 'get_product', 'save_product', 'create_category'] as $action) {
+        foreach (['bootstrap', 'list_products', 'get_product', 'save_product', 'create_category', 'frontend_bootstrap'] as $action) {
             add_action('wp_ajax_sgps_' . $action, [__CLASS__, 'ajax_' . $action]);
         }
     }
@@ -107,6 +113,109 @@ final class SGPS_Product_Manager {
 
         $sgps_logo_url = plugin_dir_url(__FILE__) . 'assets/stillgrey-design-logo-white.png';
         include $view_path;
+    }
+
+    public static function standalone_frontend_notice(): void {
+        if (!class_exists('SGFPE_Plugin', false) || !current_user_can('activate_plugins')) {
+            return;
+        }
+        ?>
+        <div class="notice notice-warning">
+            <p><strong><?php esc_html_e('Stillgrey Product Studio now includes frontend product editing.', 'stillgrey-product-studio'); ?></strong></p>
+            <p><?php esc_html_e('Deactivate the separate Stillgrey Frontend Product Editor plugin to use the integrated editor and avoid duplicate controls.', 'stillgrey-product-studio'); ?></p>
+        </div>
+        <?php
+    }
+
+    public static function detect_frontend_product(): void {
+        self::$frontend_product_id = 0;
+
+        if (
+            is_admin()
+            || class_exists('SGFPE_Plugin', false)
+            || !function_exists('is_product')
+            || !is_product()
+            || !current_user_can('edit_products')
+        ) {
+            return;
+        }
+
+        $product_id = get_queried_object_id();
+        if (!$product_id || !current_user_can('edit_post', $product_id)) {
+            return;
+        }
+
+        $product = wc_get_product($product_id);
+        if ($product instanceof WC_Product && self::is_supported_product($product)) {
+            self::$frontend_product_id = $product_id;
+        }
+    }
+
+    public static function add_frontend_toolbar_button(WP_Admin_Bar $admin_bar): void {
+        if (!self::$frontend_product_id) {
+            return;
+        }
+
+        $admin_bar->add_node([
+            'id'    => 'sgps-frontend-trigger',
+            'title' => __('Quick edit product', 'stillgrey-product-studio'),
+            'href'  => '#sgps-frontend-editor',
+        ]);
+    }
+
+    public static function enqueue_frontend_assets(): void {
+        if (!self::$frontend_product_id) {
+            return;
+        }
+
+        wp_enqueue_media();
+        wp_enqueue_style('dashicons');
+        wp_enqueue_style(
+            'sgps-frontend-editor',
+            plugin_dir_url(__FILE__) . 'assets/frontend-editor.css',
+            [],
+            self::VERSION
+        );
+        wp_enqueue_script(
+            'sgps-frontend-editor',
+            plugin_dir_url(__FILE__) . 'assets/frontend-editor.js',
+            [],
+            self::VERSION,
+            true
+        );
+        wp_localize_script('sgps-frontend-editor', 'SGPS_FRONTEND', [
+            'ajaxUrl'       => admin_url('admin-ajax.php'),
+            'nonce'         => wp_create_nonce(self::NONCE_ACTION),
+            'productId'     => self::$frontend_product_id,
+            'currency'      => function_exists('get_woocommerce_currency_symbol') ? get_woocommerce_currency_symbol() : '£',
+            'weightUnit'    => get_option('woocommerce_weight_unit', 'kg'),
+            'dimensionUnit' => get_option('woocommerce_dimension_unit', 'cm'),
+            'canManageTerms'=> current_user_can('manage_product_terms'),
+            'strings'       => [
+                'loading'       => __('Loading product…', 'stillgrey-product-studio'),
+                'saving'        => __('Saving…', 'stillgrey-product-studio'),
+                'saved'         => __('Product saved.', 'stillgrey-product-studio'),
+                'save'          => __('Save changes', 'stillgrey-product-studio'),
+                'error'         => __('The product could not be saved.', 'stillgrey-product-studio'),
+                'confirmDelete' => __('Delete the selected variations when saving?', 'stillgrey-product-studio'),
+                'mediaTitle'    => __('Choose main product image', 'stillgrey-product-studio'),
+                'mediaButton'   => __('Use this photo', 'stillgrey-product-studio'),
+                'galleryTitle'  => __('Choose gallery photos', 'stillgrey-product-studio'),
+                'galleryButton' => __('Add photos', 'stillgrey-product-studio'),
+                'variationMediaTitle' => __('Choose variation image', 'stillgrey-product-studio'),
+            ],
+        ]);
+    }
+
+    public static function render_frontend_editor(): void {
+        if (!self::$frontend_product_id) {
+            return;
+        }
+
+        $view_path = __DIR__ . '/views/frontend-editor.php';
+        if (is_readable($view_path)) {
+            include $view_path;
+        }
     }
 
     private static function guard_ajax(): void {
@@ -198,6 +307,32 @@ final class SGPS_Product_Manager {
         }
 
         wp_send_json_success(['product' => self::serialize_product($product)]);
+    }
+
+    public static function ajax_frontend_bootstrap(): void {
+        self::guard_ajax();
+        $payload = self::request_payload();
+        $product_id = absint($payload['id'] ?? 0);
+        $product = wc_get_product($product_id);
+
+        if (!$product instanceof WC_Product) {
+            wp_send_json_error(['message' => __('Product not found.', 'stillgrey-product-studio')], 404);
+        }
+        if (!current_user_can('edit_post', $product_id)) {
+            wp_send_json_error(['message' => __('You do not have permission to edit this product.', 'stillgrey-product-studio')], 403);
+        }
+        if (!self::is_supported_product($product)) {
+            wp_send_json_error([
+                'message'  => __('This product must be edited in the native WooCommerce editor.', 'stillgrey-product-studio'),
+                'edit_url' => get_edit_post_link($product_id, 'raw'),
+            ], 409);
+        }
+
+        wp_send_json_success([
+            'product'    => self::serialize_product($product),
+            'categories' => self::get_categories(),
+            'tags'       => self::get_product_tags(),
+        ]);
     }
 
     public static function ajax_save_product(): void {
