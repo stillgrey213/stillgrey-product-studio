@@ -1,6 +1,6 @@
-# Stillgrey Design Product Studio for WooCommerce
+# Stillgrey Product Manager for WooCommerce
 
-A focused, user-friendly WordPress admin workspace for creating and editing WooCommerce products.
+A user-friendly WooCommerce product editor for adding products, managing stock and editing products from the storefront or WordPress admin.
 
 ## Features
 
@@ -10,6 +10,7 @@ A focused, user-friendly WordPress admin workspace for creating and editing WooC
 - Choose a main image, gallery images and individual variation images.
 - Generate variation combinations from reusable attributes.
 - Use quick product templates and an integrated store preview.
+- Edit products from the storefront when signed in with permission to edit them.
 - Optionally edit fixed quantity rules from Tiered Pricing Table for WooCommerce by U2Code when that plugin is active.
 
 ## Requirements

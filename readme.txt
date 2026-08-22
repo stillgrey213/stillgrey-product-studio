@@ -1,6 +1,6 @@
-=== Stillgrey Design Product Studio for WooCommerce ===
+=== Stillgrey Product Manager for WooCommerce ===
 Contributors: stillgreydesign
-Tags: woocommerce, products, inventory, variations, product management
+Tags: woocommerce, product editor, frontend editor, stock management, variable products
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
@@ -8,11 +8,13 @@ Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-A focused WooCommerce workspace for creating and editing simple products, variable products, stock, media and variations.
+A user-friendly WooCommerce product editor for adding products, managing stock, variations and images from the frontend or WordPress admin.
 
 == Description ==
 
-Stillgrey Design Product Studio gives WooCommerce users a clear, focused screen for everyday catalogue work.
+Stillgrey Product Manager is a user-friendly WooCommerce product editor for adding and editing products, managing stock, prices, SKUs, images, categories, tags and variations from the storefront or WordPress admin.
+
+It gives store teams a clear, focused workspace for everyday WooCommerce product management without moving between multiple standard product panels.
 
 Use it to:
 

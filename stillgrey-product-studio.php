@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: Stillgrey Design Product Studio for WooCommerce
+ * Plugin Name: Stillgrey Product Manager for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
- * Description: A focused, user-friendly workspace for creating and editing WooCommerce products and variations.
+ * Description: A user-friendly WooCommerce product editor for adding products, managing stock and editing from the frontend or WordPress admin.
  * Version: 1.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
