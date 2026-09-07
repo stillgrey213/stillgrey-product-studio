@@ -27,6 +27,7 @@ $sgps_height_label = sprintf(__('Height (%s)', 'stillgrey-product-studio'), $sgp
         <symbol id="sgps-icon-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 17 4.5-4 3.5 3 2.5-2 5.5 5"/></symbol>
         <symbol id="sgps-icon-edit" viewBox="0 0 24 24"><path d="m14.5 5.5 4 4M5 19l3.2-.6L19 7.6 16.4 5 5.6 15.8 5 19Z"/></symbol>
         <symbol id="sgps-icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+        <symbol id="sgps-icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></symbol>
         <symbol id="sgps-icon-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4L19 7"/></symbol>
         <symbol id="sgps-icon-external" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8"/><path d="M19 14v5H5V5h5"/></symbol>
         <symbol id="sgps-icon-arrow" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>

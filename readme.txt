@@ -4,7 +4,7 @@ Tags: woocommerce, product editor, frontend editor, stock management, variable p
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,11 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.2.2 =
+
+* Added permission-aware product deletion directly from the Product Studio catalogue.
+* Deleted products are moved to the WordPress Trash after confirmation and catalogue totals refresh immediately.
 
 = 1.2.1 =
 

@@ -3,7 +3,7 @@
  * Plugin Name: Stillgrey Product Manager for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
  * Description: A user-friendly WooCommerce product editor for adding products, managing stock and editing from the frontend or WordPress admin.
- * Version: 1.2.1
+ * Version: 1.2.2
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Stillgrey Design
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/includes/class-sgps-tiered-pricing-integration.php';
 
 final class SGPS_Product_Manager {
-    public const VERSION = '1.2.1';
+    public const VERSION = '1.2.2';
     private const PAGE_SLUG = 'stillgrey-product-studio';
     private const NONCE_ACTION = 'sgps_admin';
     private static int $frontend_product_id = 0;
@@ -35,7 +35,7 @@ final class SGPS_Product_Manager {
         add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_frontend_assets']);
         add_action('wp_footer', [__CLASS__, 'render_frontend_editor']);
 
-        foreach (['bootstrap', 'list_products', 'get_product', 'save_product', 'create_category', 'frontend_bootstrap'] as $action) {
+        foreach (['bootstrap', 'list_products', 'get_product', 'save_product', 'delete_product', 'create_category', 'frontend_bootstrap'] as $action) {
             add_action('wp_ajax_sgps_' . $action, [__CLASS__, 'ajax_' . $action]);
         }
     }
@@ -367,6 +367,42 @@ final class SGPS_Product_Manager {
         }
     }
 
+    public static function ajax_delete_product(): void {
+        self::guard_ajax();
+        $payload = self::request_payload();
+        $product_id = absint($payload['id'] ?? 0);
+        $product = wc_get_product($product_id);
+
+        if (!$product instanceof WC_Product) {
+            wp_send_json_error(['message' => __('Product not found.', 'stillgrey-product-studio')], 404);
+        }
+
+        if (!current_user_can('delete_post', $product_id)) {
+            wp_send_json_error([
+                'message' => __('You do not have permission to delete this product.', 'stillgrey-product-studio'),
+            ], 403);
+        }
+
+        if (defined('EMPTY_TRASH_DAYS') && !EMPTY_TRASH_DAYS) {
+            wp_send_json_error([
+                'message' => __('WordPress Trash is disabled. The product was not deleted.', 'stillgrey-product-studio'),
+            ], 409);
+        }
+
+        if (!wp_trash_post($product_id)) {
+            wp_send_json_error([
+                'message' => __('The product could not be moved to Trash.', 'stillgrey-product-studio'),
+            ], 422);
+        }
+
+        wc_delete_product_transients($product_id);
+
+        wp_send_json_success([
+            'message' => __('Product moved to Trash.', 'stillgrey-product-studio'),
+            'counts'  => self::get_product_counts(),
+        ]);
+    }
+
     public static function ajax_create_category(): void {
         self::guard_ajax();
 
@@ -667,6 +703,7 @@ final class SGPS_Product_Manager {
             'edit_url'   => get_edit_post_link($product->get_id(), 'raw'),
             'view_url'   => get_permalink($product->get_id()),
             'supported'  => self::is_supported_product($product),
+            'can_delete' => current_user_can('delete_post', $product->get_id()),
         ];
     }
 

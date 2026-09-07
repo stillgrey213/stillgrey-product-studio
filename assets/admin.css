@@ -555,7 +555,7 @@ body.toplevel_page_stillgrey-product-studio #wpbody-content > .error {
   display: grid;
   grid-template-columns:
     minmax(250px, 2.1fr) minmax(150px, 1.2fr) 105px minmax(100px, 0.9fr)
-    105px 40px;
+    105px 78px;
   align-items: center;
   column-gap: 16px;
 }
@@ -708,6 +708,18 @@ body.toplevel_page_stillgrey-product-studio #wpbody-content > .error {
 .sgps-row-action:hover {
   border-color: var(--sgps-leaf);
   color: var(--sgps-leaf-dark);
+}
+.sgps-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.sgps-row-action--delete {
+  color: #a33b3b;
+}
+.sgps-row-action--delete:hover {
+  border-color: #c96868;
+  color: #8f2929;
 }
 .sgps-skeleton-row {
   height: 82px;
@@ -1928,9 +1940,10 @@ body.toplevel_page_stillgrey-product-studio #wpbody-content > .error {
   .sgps-product-row > .sgps-status {
     display: none;
   }
-  .sgps-row-action {
+  .sgps-row-actions {
     grid-column: 2;
     grid-row: 1 / span 3;
+    align-self: center;
   }
   .sgps-editor-bar {
     top: 114px;

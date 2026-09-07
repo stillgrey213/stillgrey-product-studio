@@ -225,6 +225,7 @@
         categories: ["Clothing", "Featured"],
         image: "",
         modified: "2 Aug 2026, 09:42",
+        can_delete: true,
       },
       {
         id: 102,
@@ -239,6 +240,7 @@
         categories: ["Accessories"],
         image: "",
         modified: "1 Aug 2026, 18:10",
+        can_delete: true,
       },
       {
         id: 103,
@@ -253,6 +255,7 @@
         categories: ["Home & Garden"],
         image: "",
         modified: "31 Jul 2026, 14:22",
+        can_delete: true,
       },
     ],
   };
@@ -487,6 +490,17 @@
         summary: saved,
         tags: previewData.tags,
         ...(payload.include_counts ? { counts: mockProductCounts() } : {}),
+      };
+    }
+    if (action === "delete_product") {
+      const index = previewData.products.findIndex(
+        (product) => Number(product.id) === Number(payload.id),
+      );
+      if (index < 0) throw new Error("Product not found.");
+      previewData.products.splice(index, 1);
+      return {
+        message: "Product moved to Trash.",
+        counts: mockProductCounts(),
       };
     }
     return {};
@@ -796,6 +810,18 @@
                 <svg><use href="#sgps-icon-chevron"></use></svg>
               </button>
             `;
+        /* translators: %s: product name. */
+        const deleteProductLabel = sprintf(
+          __("Delete %s", "stillgrey-product-studio"),
+          product.name,
+        );
+        const deleteControl =
+          product.can_delete === false
+            ? ""
+            : `<button class="sgps-row-action sgps-row-action--delete" type="button" data-action="delete-product"
+                data-id="${Number(product.id)}" data-name="${escapeHtml(product.name)}" aria-label="${escapeHtml(deleteProductLabel)}">
+                <svg><use href="#sgps-icon-trash"></use></svg>
+              </button>`;
         const productName = escapeHtml(
           product.name || __("Untitled product", "stillgrey-product-studio"),
         );
@@ -833,7 +859,7 @@
           <span class="sgps-stock ${stock.className}">${escapeHtml(stock.text)}</span>
           <span class="sgps-price">${product.price_html || "—"}</span>
           <span class="sgps-status ${statusClass}">${statusText}</span>
-          ${editControl}
+          <span class="sgps-row-actions">${deleteControl}${editControl}</span>
         </article>`;
       })
       .join("");
@@ -1792,6 +1818,37 @@
     }
   }
 
+  async function deleteProduct(id, name, button) {
+    /* translators: %s: product name. */
+    const confirmation = sprintf(
+      __("Delete %s? It will be moved to Trash.", "stillgrey-product-studio"),
+      name || __("this product", "stillgrey-product-studio"),
+    );
+    if (!window.confirm(confirmation)) return;
+
+    button.disabled = true;
+    try {
+      const result = await api("delete_product", { id });
+      if (result.counts) {
+        state.counts = result.counts;
+        renderCounts();
+      }
+      state.products = state.products.filter(
+        (product) => Number(product.id) !== Number(id),
+      );
+      if (!state.products.length && state.page > 1) state.page -= 1;
+      renderProducts();
+      await loadProducts(false);
+      notify(
+        result.message ||
+          __("Product moved to Trash.", "stillgrey-product-studio"),
+      );
+    } catch (error) {
+      button.disabled = false;
+      notify(error.message, "error");
+    }
+  }
+
   async function loadProducts(includeCounts = true) {
     const list = $("[data-product-list]");
     list.innerHTML = `<div class="sgps-skeleton-row"></div><div class="sgps-skeleton-row"></div><div class="sgps-skeleton-row"></div>`;
@@ -1966,6 +2023,13 @@
       if (action === "close-templates") closeTemplates();
       if (action === "back-to-products") returnToProducts();
       if (action === "edit-product") openProduct(actionTarget.dataset.id);
+      if (action === "delete-product") {
+        deleteProduct(
+          actionTarget.dataset.id,
+          actionTarget.dataset.name,
+          actionTarget,
+        );
+      }
       if (action === "refresh-products") loadProducts(true);
       if (action === "save-draft") saveProduct("draft");
       if (action === "publish-product") saveProduct("publish");
