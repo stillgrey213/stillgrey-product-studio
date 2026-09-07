@@ -339,6 +339,20 @@
     return product;
   }
 
+  function mockProductCounts() {
+    const countStatus = (status) =>
+      previewData.products.filter((product) => product.status === status)
+        .length;
+    return {
+      all: previewData.products.length,
+      published: countStatus("publish"),
+      draft: countStatus("draft"),
+      out_of_stock: previewData.products.filter(
+        (product) => product.stock_status === "outofstock",
+      ).length,
+    };
+  }
+
   async function mockApi(action, payload) {
     await new Promise((resolve) =>
       setTimeout(resolve, action === "save_product" ? 650 : 220),
@@ -350,7 +364,7 @@
         tags: previewData.tags,
         shipping_classes: previewData.shipping_classes,
         templates: previewData.templates,
-        counts: { all: 3, published: 2, draft: 1, out_of_stock: 1 },
+        counts: mockProductCounts(),
         page: 1,
         pages: 1,
         total: 3,
@@ -376,7 +390,13 @@
             .toLowerCase()
             .includes(payload.search.toLowerCase()),
         );
-      return { products, page: 1, pages: 1, total: products.length };
+      return {
+        products,
+        page: 1,
+        pages: 1,
+        total: products.length,
+        ...(payload.include_counts ? { counts: mockProductCounts() } : {}),
+      };
     }
     if (action === "get_product") {
       const summary = previewData.products.find(
@@ -466,6 +486,7 @@
         product: saved,
         summary: saved,
         tags: previewData.tags,
+        ...(payload.include_counts ? { counts: mockProductCounts() } : {}),
       };
     }
     return {};
@@ -1709,14 +1730,25 @@
       "stillgrey-product-studio",
     );
     try {
-      const result = await api("save_product", product);
+      const result = await api("save_product", {
+        ...product,
+        include_counts: true,
+      });
       state.tags = result.tags || state.tags;
       state.current = normaliseProduct(result.product);
       const existing = state.products.findIndex(
         (item) => Number(item.id) === Number(result.summary.id),
       );
-      if (existing >= 0) state.products[existing] = result.summary;
-      else state.products.unshift(result.summary);
+      const matchesStatus =
+        state.status === "all" || result.summary.status === state.status;
+      if (existing >= 0 && matchesStatus)
+        state.products[existing] = result.summary;
+      else if (existing >= 0) state.products.splice(existing, 1);
+      else if (matchesStatus) state.products.unshift(result.summary);
+      if (result.counts) {
+        state.counts = result.counts;
+        renderCounts();
+      }
       fillProductForm(state.current);
       renderProducts();
       /* translators: %s: store name. */
@@ -1760,7 +1792,7 @@
     }
   }
 
-  async function loadProducts() {
+  async function loadProducts(includeCounts = true) {
     const list = $("[data-product-list]");
     list.innerHTML = `<div class="sgps-skeleton-row"></div><div class="sgps-skeleton-row"></div><div class="sgps-skeleton-row"></div>`;
     try {
@@ -1770,10 +1802,15 @@
         status: state.status,
         category: state.category,
         search: state.search,
+        include_counts: includeCounts,
       });
       state.products = result.products || [];
       state.page = Number(result.page || 1);
       state.pages = Number(result.pages || 1);
+      if (result.counts) {
+        state.counts = result.counts;
+        renderCounts();
+      }
       renderProducts();
     } catch (error) {
       notify(error.message, "error");
@@ -1914,7 +1951,7 @@
   const searchProducts = debounce(() => {
     state.search = $("[data-global-search] input").value.trim();
     state.page = 1;
-    loadProducts();
+    loadProducts(false);
   }, 320);
 
   app.addEventListener("click", (event) => {
@@ -1929,7 +1966,7 @@
       if (action === "close-templates") closeTemplates();
       if (action === "back-to-products") returnToProducts();
       if (action === "edit-product") openProduct(actionTarget.dataset.id);
-      if (action === "refresh-products") loadProducts();
+      if (action === "refresh-products") loadProducts(true);
       if (action === "save-draft") saveProduct("draft");
       if (action === "publish-product") saveProduct("publish");
       if (action === "add-category") addCategoryFromInput();

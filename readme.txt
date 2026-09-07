@@ -4,7 +4,7 @@ Tags: woocommerce, product editor, frontend editor, stock management, variable p
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,7 +49,7 @@ If Tiered Pricing Table for WooCommerce by U2Code is already active, Product Stu
 4. Open Product Studio from the WordPress admin menu.
 5. To edit from the storefront, open a simple or variable product while signed in and select Edit product or Quick edit product.
 
-If the earlier standalone Stillgrey Frontend Product Editor plugin is active, deactivate it after installing Product Studio 1.2.0. Frontend editing is now included in Product Studio.
+If the earlier standalone Stillgrey Frontend Product Editor plugin is active, deactivate it after installing Product Studio 1.2.0 or newer. Frontend editing is now included in Product Studio.
 
 == Frequently Asked Questions ==
 
@@ -70,6 +70,11 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.2.1 =
+
+* Fixed catalogue summary counts so drafts and the all-products total refresh immediately after saving or refreshing products.
+* Included pending and private products in the all-products and out-of-stock totals, matching the catalogue's All view.
 
 = 1.2.0 =
 

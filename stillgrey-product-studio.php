@@ -3,7 +3,7 @@
  * Plugin Name: Stillgrey Product Manager for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
  * Description: A user-friendly WooCommerce product editor for adding products, managing stock and editing from the frontend or WordPress admin.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Stillgrey Design
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
 require_once __DIR__ . '/includes/class-sgps-tiered-pricing-integration.php';
 
 final class SGPS_Product_Manager {
-    public const VERSION = '1.2.0';
+    public const VERSION = '1.2.1';
     private const PAGE_SLUG = 'stillgrey-product-studio';
     private const NONCE_ACTION = 'sgps_admin';
     private static int $frontend_product_id = 0;
@@ -282,7 +282,14 @@ final class SGPS_Product_Manager {
 
     public static function ajax_list_products(): void {
         self::guard_ajax();
-        wp_send_json_success(self::query_products(self::request_payload()));
+        $payload = self::request_payload();
+        $result = self::query_products($payload);
+
+        if (!empty($payload['include_counts'])) {
+            $result['counts'] = self::get_product_counts();
+        }
+
+        wp_send_json_success($result);
     }
 
     public static function ajax_get_product(): void {
@@ -341,12 +348,18 @@ final class SGPS_Product_Manager {
 
         try {
             $product = self::save_product($payload);
-            wp_send_json_success([
+            $result = [
                 'message' => __('Product saved successfully.', 'stillgrey-product-studio'),
                 'product' => self::serialize_product($product),
                 'summary' => self::serialize_product_summary($product),
                 'tags'    => self::get_product_tags(),
-            ]);
+            ];
+
+            if (!empty($payload['include_counts'])) {
+                $result['counts'] = self::get_product_counts();
+            }
+
+            wp_send_json_success($result);
         } catch (Throwable $error) {
             wp_send_json_error([
                 'message' => $error->getMessage() ?: __('The product could not be saved.', 'stillgrey-product-studio'),
@@ -521,24 +534,36 @@ final class SGPS_Product_Manager {
 
     /** @return array<string, int> */
     private static function get_product_counts(): array {
-        $scope = current_user_can('edit_others_products') ? [] : ['author' => get_current_user_id()];
-        $count_status = static function (string $status) use ($scope): int {
-            $query = new WP_Query(array_merge([
-                'post_type'      => 'product',
-                'post_status'    => $status,
-                'posts_per_page' => 1,
-                'fields'         => 'ids',
-            ], $scope));
+        $scope = [];
 
-            return (int) $query->found_posts;
-        };
+        if (current_user_can('edit_others_products')) {
+            $status_counts = wp_count_posts('product', 'readable');
+            $published = (int) ($status_counts->publish ?? 0);
+            $draft = (int) ($status_counts->draft ?? 0);
+            $pending = (int) ($status_counts->pending ?? 0);
+            $private = (int) ($status_counts->private ?? 0);
+        } else {
+            $scope = ['author' => get_current_user_id()];
+            $count_status = static function (string $status) use ($scope): int {
+                $query = new WP_Query(array_merge([
+                    'post_type'      => 'product',
+                    'post_status'    => $status,
+                    'posts_per_page' => 1,
+                    'fields'         => 'ids',
+                ], $scope));
 
-        $published = $count_status('publish');
-        $draft = $count_status('draft');
+                return (int) $query->found_posts;
+            };
+
+            $published = $count_status('publish');
+            $draft = $count_status('draft');
+            $pending = $count_status('pending');
+            $private = $count_status('private');
+        }
 
         $out_of_stock = new WP_Query(array_merge([
             'post_type'      => 'product',
-            'post_status'    => ['publish', 'draft'],
+            'post_status'    => ['publish', 'draft', 'pending', 'private'],
             'posts_per_page' => 1,
             'fields'         => 'ids',
             'meta_query'     => [[ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- WooCommerce stores stock status in product metadata; this permission-scoped query requests only one ID and uses found_posts for the dashboard count.
@@ -548,7 +573,7 @@ final class SGPS_Product_Manager {
         ], $scope));
 
         return [
-            'all'          => $published + $draft,
+            'all'          => $published + $draft + $pending + $private,
             'published'    => $published,
             'draft'        => $draft,
             'out_of_stock' => (int) $out_of_stock->found_posts,
