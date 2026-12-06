@@ -2084,3 +2084,9 @@ body.toplevel_page_stillgrey-product-studio #wpbody-content > .error {
     transition: none;
   }
 }
+
+.sgps-attribute-row input[readonly] {
+  background: #f3f5f2;
+  color: #4d5a52;
+  cursor: default;
+}

@@ -1108,9 +1108,14 @@
     container.innerHTML = state.current.attributes
       .map(
         (attribute, index) => `
-          <div class="sgps-attribute-row" data-attribute-index="${index}">
+          <div class="sgps-attribute-row" data-attribute-index="${index}"
+            data-taxonomy="${escapeHtml(attribute.taxonomy || "")}">
             <input type="text" value="${escapeHtml(attribute.name)}"
-              placeholder="${escapeHtml(__("Attribute name", "stillgrey-product-studio"))}">
+              placeholder="${escapeHtml(__("Attribute name", "stillgrey-product-studio"))}"${
+                attribute.taxonomy
+                  ? ` readonly title="${escapeHtml(__("Global attribute: the name is shared by all products. You can change its options.", "stillgrey-product-studio"))}"`
+                  : ""
+              }>
             <input type="text" value="${escapeHtml(attribute.values.join(", "))}"
               placeholder="${escapeHtml(__("Options separated by commas", "stillgrey-product-studio"))}">
             <button class="sgps-icon-button" type="button" data-action="remove-attribute"
@@ -1349,16 +1354,20 @@
     state.current.attributes = $$("[data-attribute-index]")
       .map((row) => {
         const inputs = $$("input", row);
-        const name = inputs[0].value.trim();
+        const previous =
+          state.current.attributes[Number(row.dataset.attributeIndex)] || {};
+        const taxonomy = row.dataset.taxonomy || "";
+        const name = taxonomy ? previous.name || "" : inputs[0].value.trim();
         return {
           name,
-          slug: slug(name),
+          slug: taxonomy || slug(name),
+          taxonomy,
           values: inputs[1].value
             .split(",")
             .map((value) => value.trim())
             .filter(Boolean),
-          visible: true,
-          variation: true,
+          visible: previous.visible ?? true,
+          variation: previous.variation ?? true,
         };
       })
       .filter((attribute) => attribute.name);
@@ -1458,7 +1467,26 @@
         variation,
       ]),
     );
-    state.current.variations = combinations(state.current.attributes).map(
+    const allCombinations = combinations(state.current.attributes);
+    const newCount = allCombinations.filter(
+      (attributes) => !existing.has(combinationKey(attributes)),
+    ).length;
+    if (
+      newCount > 20 &&
+      state.current.variations.length &&
+      !window.confirm(
+        sprintf(
+          /* translators: %d: number of variations that will be added. */
+          __(
+            "This adds %d new variations for every combination of options. Continue?",
+            "stillgrey-product-studio",
+          ),
+          newCount,
+        ),
+      )
+    )
+      return;
+    state.current.variations = allCombinations.map(
       (attributes) =>
         existing.get(combinationKey(attributes)) || {
           id: 0,

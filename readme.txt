@@ -4,7 +4,7 @@ Tags: woocommerce, product editor, frontend editor, stock management, variable p
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,6 +70,13 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.3.0 =
+
+* Variable products that use global WooCommerce attributes (for example Colour or Size) can now be edited in Product Studio.
+* Global attribute names stay linked to their taxonomy, and new options become attribute terms so shop filters keep working.
+* Editing a draft no longer disables its variations (new and existing variations stay enabled), and unchanged variations are skipped when saving.
+* Asks before generating more than 20 new variations.
 
 = 1.2.2 =
 
