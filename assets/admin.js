@@ -171,10 +171,16 @@
       { id: 202, name: "Bulky", slug: "bulky" },
     ],
     categories: [
-      { id: 1, name: "Clothing", parent: 0, count: 1 },
-      { id: 2, name: "Accessories", parent: 0, count: 1 },
-      { id: 3, name: "Home & Garden", parent: 0, count: 1 },
-      { id: 4, name: "Featured", parent: 0, count: 1 },
+      { id: 1, name: "Clothing", parent: 0, count: 1, path: "Clothing" },
+      { id: 2, name: "Accessories", parent: 0, count: 1, path: "Accessories" },
+      {
+        id: 3,
+        name: "Home & Garden",
+        parent: 0,
+        count: 1,
+        path: "Home & Garden",
+      },
+      { id: 4, name: "Featured", parent: 0, count: 1, path: "Featured" },
     ],
     templates: [
       {
@@ -410,9 +416,12 @@
     }
     if (action === "create_category") {
       const name = String(payload.name || "").trim();
+      const parent = Number(payload.parent || 0);
       if (!name) throw new Error("Category name is required.");
       let category = previewData.categories.find(
-        (item) => item.name.toLowerCase() === name.toLowerCase(),
+        (item) =>
+          item.name.toLowerCase() === name.toLowerCase() &&
+          Number(item.parent) === parent,
       );
       if (!category) {
         category = {
@@ -422,8 +431,11 @@
               ...previewData.categories.map((item) => Number(item.id)),
             ) + 1,
           name,
-          parent: 0,
+          parent,
           count: 0,
+          path: parent
+            ? `${previewData.categories.find((item) => Number(item.id) === parent)?.path || ""} → ${name}`
+            : name,
         };
         previewData.categories.push(category);
       }
@@ -571,8 +583,7 @@
   }
 
   function categoryLabel(category) {
-    const parent = state.categories.find((item) => item.id === category.parent);
-    return parent ? `${parent.name} → ${category.name}` : category.name;
+    return category.path || category.name;
   }
 
   function populateCategories() {
@@ -588,6 +599,18 @@
       ${categoryOptions}
     `;
     select.value = state.category;
+    const parentSelect = $("[data-new-category-parent]");
+    const selectedParent = parentSelect.value;
+    parentSelect.innerHTML = `
+      <option value="">${escapeHtml(__("No parent", "stillgrey-product-studio"))}</option>
+      ${categoryOptions}
+    `;
+    if (
+      state.categories.some(
+        (category) => String(category.id) === String(selectedParent),
+      )
+    )
+      parentSelect.value = selectedParent;
     const picker = $("[data-category-picker]");
     picker.innerHTML = state.categories
       .map(
@@ -600,8 +623,10 @@
   async function addCategoryFromInput() {
     if (!state.current) return;
     const input = $("[data-new-category-input]");
+    const parentSelect = $("[data-new-category-parent]");
     const button = $('[data-action="add-category"]');
     const name = input.value.trim();
+    const parent = Number(parentSelect.value || 0);
     if (!name) return;
 
     state.current.category_ids = $$(
@@ -611,7 +636,7 @@
 
     button.disabled = true;
     try {
-      const result = await api("create_category", { name });
+      const result = await api("create_category", { name, parent });
       const category = result.category;
       if (!category)
         throw new Error(
@@ -625,13 +650,14 @@
       ) {
         state.categories.push(category);
         state.categories.sort((left, right) =>
-          left.name.localeCompare(right.name),
+          categoryLabel(left).localeCompare(categoryLabel(right)),
         );
       }
       state.current.category_ids = Array.from(
         new Set([...(state.current.category_ids || []), Number(category.id)]),
       );
       input.value = "";
+      parentSelect.value = "";
       populateCategories();
       $$('[name="category_ids"]', $("[data-product-form]")).forEach(
         (checkbox) => {
@@ -930,6 +956,11 @@
 
   function normaliseProduct(product) {
     const data = { ...blankProduct(), ...product };
+    if (!product.id) {
+      Object.entries(config.newProductMeta || {}).forEach(([key, value]) => {
+        if (!Object.prototype.hasOwnProperty.call(data, key)) data[key] = value;
+      });
+    }
     data.category_ids = (data.category_ids || []).map(Number);
     data.tag_ids = (data.tag_ids || []).map(Number);
     data.new_tag_names = (data.new_tag_names || []).map(String);
@@ -1025,10 +1056,26 @@
       "stock_quantity",
       "weight",
       "shipping_class_id",
+      "_ab_ph_min",
+      "_ab_ph_max",
+      "_ab_temp_min",
+      "_ab_temp_max",
+      "_ab_size_max",
       "length",
       "width",
       "height",
     ].forEach((field) => setField(field, state.current[field]));
+    const waterFields = $$("[data-water-field]", form);
+    waterFields.forEach((field) => {
+      const present = Object.prototype.hasOwnProperty.call(
+        state.current,
+        field.dataset.waterField,
+      );
+      field.hidden = !present;
+      field.querySelector("input").disabled = !present;
+    });
+    $("[data-water-heading]", form).closest("section").hidden =
+      !waterFields.some((field) => !field.hidden);
     setDescriptionEditor(state.current.description);
     setField("manage_stock", state.current.manage_stock);
     setField("virtual", state.current.virtual);
@@ -1108,9 +1155,14 @@
     container.innerHTML = state.current.attributes
       .map(
         (attribute, index) => `
-          <div class="sgps-attribute-row" data-attribute-index="${index}">
+          <div class="sgps-attribute-row" data-attribute-index="${index}"
+            data-taxonomy="${escapeHtml(attribute.taxonomy || "")}">
             <input type="text" value="${escapeHtml(attribute.name)}"
-              placeholder="${escapeHtml(__("Attribute name", "stillgrey-product-studio"))}">
+              placeholder="${escapeHtml(__("Attribute name", "stillgrey-product-studio"))}"${
+                attribute.taxonomy
+                  ? ` readonly title="${escapeHtml(__("Global attribute: the name is shared by all products. You can change its options.", "stillgrey-product-studio"))}"`
+                  : ""
+              }>
             <input type="text" value="${escapeHtml(attribute.values.join(", "))}"
               placeholder="${escapeHtml(__("Options separated by commas", "stillgrey-product-studio"))}">
             <button class="sgps-icon-button" type="button" data-action="remove-attribute"
@@ -1349,16 +1401,20 @@
     state.current.attributes = $$("[data-attribute-index]")
       .map((row) => {
         const inputs = $$("input", row);
-        const name = inputs[0].value.trim();
+        const previous =
+          state.current.attributes[Number(row.dataset.attributeIndex)] || {};
+        const taxonomy = row.dataset.taxonomy || "";
+        const name = taxonomy ? previous.name || "" : inputs[0].value.trim();
         return {
           name,
-          slug: slug(name),
+          slug: taxonomy || slug(name),
+          taxonomy,
           values: inputs[1].value
             .split(",")
             .map((value) => value.trim())
             .filter(Boolean),
-          visible: true,
-          variation: true,
+          visible: previous.visible ?? true,
+          variation: previous.variation ?? true,
         };
       })
       .filter((attribute) => attribute.name);
@@ -1458,7 +1514,26 @@
         variation,
       ]),
     );
-    state.current.variations = combinations(state.current.attributes).map(
+    const allCombinations = combinations(state.current.attributes);
+    const newCount = allCombinations.filter(
+      (attributes) => !existing.has(combinationKey(attributes)),
+    ).length;
+    if (
+      newCount > 20 &&
+      state.current.variations.length &&
+      !window.confirm(
+        sprintf(
+          /* translators: %d: number of variations that will be added. */
+          __(
+            "This adds %d new variations for every combination of options. Continue?",
+            "stillgrey-product-studio",
+          ),
+          newCount,
+        ),
+      )
+    )
+      return;
+    state.current.variations = allCombinations.map(
       (attributes) =>
         existing.get(combinationKey(attributes)) || {
           id: 0,
@@ -1545,6 +1620,12 @@
       weight: value("weight"),
       virtual: type === "simple" && checked("virtual"),
       shipping_class_id: Number(value("shipping_class_id") || 0),
+      ...Object.fromEntries(
+        $$("[data-water-field] input:not(:disabled)", form).map((input) => [
+          input.name,
+          input.value.trim(),
+        ]),
+      ),
       length: value("length"),
       width: value("width"),
       height: value("height"),

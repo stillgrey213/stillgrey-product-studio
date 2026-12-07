@@ -3,7 +3,7 @@
  * Plugin Name: Stillgrey Product Manager for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
  * Description: A user-friendly WooCommerce product editor for adding products, managing stock and editing from the frontend or WordPress admin.
- * Version: 1.2.2
+ * Version: 1.3.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Stillgrey Design
@@ -19,9 +19,10 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/includes/class-sgps-tiered-pricing-integration.php';
+require_once __DIR__ . '/includes/class-sgps-water-parameters.php';
 
 final class SGPS_Product_Manager {
-    public const VERSION = '1.2.2';
+    public const VERSION = '1.3.0';
     private const PAGE_SLUG = 'stillgrey-product-studio';
     private const NONCE_ACTION = 'sgps_admin';
     private static int $frontend_product_id = 0;
@@ -84,6 +85,7 @@ final class SGPS_Product_Manager {
             'weightUnit'  => get_option('woocommerce_weight_unit', 'kg'),
             'dimensionUnit' => get_option('woocommerce_dimension_unit', 'cm'),
             'canPublish'   => current_user_can('publish_products'),
+            'newProductMeta' => SGPS_Water_Parameters::new_product_defaults(),
             'shopUrl'     => function_exists('wc_get_page_permalink') ? wc_get_page_permalink('shop') : home_url('/shop/'),
             'nativeImportUrl' => admin_url('edit.php?post_type=product&page=product_importer'),
             'tierPricingAvailable' => SGPS_Tiered_Pricing_Integration::is_available(),
@@ -191,6 +193,7 @@ final class SGPS_Product_Manager {
             'weightUnit'    => get_option('woocommerce_weight_unit', 'kg'),
             'dimensionUnit' => get_option('woocommerce_dimension_unit', 'cm'),
             'canManageTerms'=> current_user_can('manage_product_terms'),
+            'waterFields'   => SGPS_Water_Parameters::fields(),
             'strings'       => [
                 'loading'       => __('Loading product…', 'stillgrey-product-studio'),
                 'saving'        => __('Saving…', 'stillgrey-product-studio'),
@@ -203,6 +206,10 @@ final class SGPS_Product_Manager {
                 'galleryTitle'  => __('Choose gallery photos', 'stillgrey-product-studio'),
                 'galleryButton' => __('Add photos', 'stillgrey-product-studio'),
                 'variationMediaTitle' => __('Choose variation image', 'stillgrey-product-studio'),
+                'shippingClass' => __('Shipping class', 'stillgrey-product-studio'),
+                'noShippingClass' => __('No shipping class', 'stillgrey-product-studio'),
+                'waterParameters' => __('Water parameters & size', 'stillgrey-product-studio'),
+                'waterHelp' => __('Leave empty to hide. Uses the existing pH and temperature custom meta fields.', 'stillgrey-product-studio'),
             ],
         ]);
     }
@@ -339,6 +346,7 @@ final class SGPS_Product_Manager {
             'product'    => self::serialize_product($product),
             'categories' => self::get_categories(),
             'tags'       => self::get_product_tags(),
+            'shipping_classes' => self::get_shipping_classes(),
         ]);
     }
 
@@ -415,18 +423,28 @@ final class SGPS_Product_Manager {
         $payload = self::request_payload();
         $category_name = $payload['name'] ?? '';
         $name = is_string($category_name) ? sanitize_text_field($category_name) : '';
+        $parent_id = absint($payload['parent'] ?? 0);
         if ($name === '') {
             wp_send_json_error([
                 'message' => __('Category name is required.', 'stillgrey-product-studio'),
             ], 422);
         }
 
-        $existing = term_exists($name, 'product_cat');
+        if ($parent_id) {
+            $parent = get_term($parent_id, 'product_cat');
+            if (is_wp_error($parent) || !$parent instanceof WP_Term) {
+                wp_send_json_error([
+                    'message' => __('The selected parent category does not exist.', 'stillgrey-product-studio'),
+                ], 422);
+            }
+        }
+
+        $existing = term_exists($name, 'product_cat', $parent_id);
         if ($existing) {
             $term_id = is_array($existing) ? (int) $existing['term_id'] : (int) $existing;
             $term = get_term($term_id, 'product_cat');
         } else {
-            $created = wp_insert_term($name, 'product_cat');
+            $created = wp_insert_term($name, 'product_cat', ['parent' => $parent_id]);
             if (is_wp_error($created)) {
                 wp_send_json_error([
                     'message' => $created->get_error_message(),
@@ -458,7 +476,7 @@ final class SGPS_Product_Manager {
             'post_status'    => $status === 'all' ? ['publish', 'draft', 'pending', 'private'] : [$status],
             'posts_per_page' => $per_page,
             'paged'          => $page,
-            'orderby'        => 'modified',
+            'orderby'        => ['date' => 'DESC', 'ID' => 'DESC'],
             'order'          => 'DESC',
         ];
 
@@ -516,11 +534,22 @@ final class SGPS_Product_Manager {
 
     /** @return array<string, mixed> */
     private static function serialize_category(WP_Term $term): array {
+        $path_names = [];
+        $ancestor_ids = array_reverse(get_ancestors($term->term_id, 'product_cat', 'taxonomy'));
+        foreach ($ancestor_ids as $ancestor_id) {
+            $ancestor = get_term($ancestor_id, 'product_cat');
+            if ($ancestor instanceof WP_Term) {
+                $path_names[] = self::decode_display_text($ancestor->name);
+            }
+        }
+        $path_names[] = self::decode_display_text($term->name);
+
         return [
             'id'     => (int) $term->term_id,
             'name'   => self::decode_display_text($term->name),
             'parent' => (int) $term->parent,
             'count'  => (int) $term->count,
+            'path'   => implode(' → ', $path_names),
         ];
     }
 
@@ -714,7 +743,8 @@ final class SGPS_Product_Manager {
 
         if ($product instanceof WC_Product_Variable) {
             foreach ($product->get_attributes() as $attribute) {
-                if ($attribute instanceof WC_Product_Attribute && $attribute->is_taxonomy()) {
+                // Global attributes are supported as long as their taxonomy is still registered.
+                if ($attribute instanceof WC_Product_Attribute && $attribute->is_taxonomy() && !taxonomy_exists($attribute->get_name())) {
                     return false;
                 }
             }
@@ -726,6 +756,7 @@ final class SGPS_Product_Manager {
     /** @return array<string, mixed> */
     private static function serialize_product(WC_Product $product): array {
         $data = self::serialize_product_summary($product);
+        $data += SGPS_Water_Parameters::read($product);
         $data += [
             'description'       => $product->get_description(),
             'short_description' => $product->get_short_description(),
@@ -767,6 +798,11 @@ final class SGPS_Product_Manager {
 
                 $attributes = [];
                 foreach ($variation->get_attributes() as $key => $value) {
+                    if (taxonomy_exists($key)) {
+                        $term = $value !== '' ? get_term_by('slug', $value, $key) : false;
+                        $attributes[wc_attribute_label($key)] = $term instanceof WP_Term ? self::decode_display_text($term->name) : (string) $value;
+                        continue;
+                    }
                     $attributes[$key] = $value;
                 }
 
@@ -807,12 +843,13 @@ final class SGPS_Product_Manager {
             }
 
             $options = $attribute->is_taxonomy()
-                ? wc_get_product_terms($product->get_id(), $attribute->get_name(), ['fields' => 'names'])
+                ? array_map([__CLASS__, 'decode_display_text'], wc_get_product_terms($product->get_id(), $attribute->get_name(), ['fields' => 'names']))
                 : $attribute->get_options();
 
             $serialized[] = [
                 'name'      => wc_attribute_label($attribute->get_name()),
                 'slug'      => sanitize_title($attribute->get_name()),
+                'taxonomy'  => $attribute->is_taxonomy() ? $attribute->get_name() : '',
                 'values'    => array_values(array_map('strval', $options)),
                 'visible'   => $attribute->get_visible(),
                 'variation' => $attribute->get_variation(),
@@ -913,6 +950,7 @@ final class SGPS_Product_Manager {
         }
 
         $existing_type = $existing_product instanceof WC_Product ? $existing_product->get_type() : '';
+        $water_parameters = SGPS_Water_Parameters::validate($payload, $existing_product ?: null);
 
         if ($type === 'variable') {
             self::validate_variable_product_payload($payload);
@@ -976,6 +1014,7 @@ final class SGPS_Product_Manager {
         $product->set_length(wc_format_decimal($payload['length'] ?? ''));
         $product->set_width(wc_format_decimal($payload['width'] ?? ''));
         $product->set_height(wc_format_decimal($payload['height'] ?? ''));
+        SGPS_Water_Parameters::apply($product, $water_parameters);
 
         if ($type === 'simple') {
             self::apply_price_and_stock($product, $payload);
@@ -1171,22 +1210,108 @@ final class SGPS_Product_Manager {
                 continue;
             }
 
+            $taxonomy = sanitize_key($row['taxonomy'] ?? '');
             $attribute = new WC_Product_Attribute();
-            $attribute->set_id(0);
-            $attribute->set_name($name);
-            $attribute->set_options($values);
+            if ($taxonomy !== '' && str_starts_with($taxonomy, 'pa_') && taxonomy_exists($taxonomy)) {
+                $attribute->set_id((int) wc_attribute_taxonomy_id_by_name($taxonomy));
+                $attribute->set_name($taxonomy);
+                $attribute->set_options(self::resolve_term_ids($taxonomy, $values));
+            } else {
+                $attribute->set_id(0);
+                $attribute->set_name($name);
+                $attribute->set_options($values);
+            }
             $attribute->set_position($position++);
-            $attribute->set_visible(true);
-            $attribute->set_variation(true);
+            $attribute->set_visible(!array_key_exists('visible', $row) || !empty($row['visible']));
+            $attribute->set_variation(!array_key_exists('variation', $row) || !empty($row['variation']));
             $attributes[] = $attribute;
         }
 
         return $attributes;
     }
 
+    /** Finds a term of a global attribute by its display name or slug. */
+    private static function find_attribute_term(string $taxonomy, string $value): ?WP_Term {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+
+        foreach (['name', 'slug'] as $field) {
+            $term = get_term_by($field, $field === 'slug' ? sanitize_title($value) : $value, $taxonomy);
+            if ($term instanceof WP_Term) {
+                return $term;
+            }
+        }
+
+        $needle = strtolower(self::decode_display_text($value));
+        $terms = get_terms(['taxonomy' => $taxonomy, 'hide_empty' => false]);
+        if (!is_wp_error($terms)) {
+            foreach ($terms as $term) {
+                if (strtolower(self::decode_display_text($term->name)) === $needle) {
+                    return $term;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @param string[] $values @return int[] Term IDs, creating terms for new option names. */
+    private static function resolve_term_ids(string $taxonomy, array $values): array {
+        $ids = [];
+
+        foreach ($values as $value) {
+            $term = self::find_attribute_term($taxonomy, (string) $value);
+            if (!$term) {
+                if (!current_user_can('manage_product_terms')) {
+                    $message = sprintf(
+                        /* translators: %s: attribute option name. */
+                        __('You do not have permission to add the new option "%s".', 'stillgrey-product-studio'),
+                        $value
+                    );
+                    // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The AJAX response is JSON encoded and the client escapes the message before rendering.
+                    throw new RuntimeException($message);
+                }
+                $created = wp_insert_term((string) $value, $taxonomy);
+                if (is_wp_error($created)) {
+                    // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The AJAX response is JSON encoded and the client escapes the message before rendering.
+                    throw new RuntimeException($created->get_error_message());
+                }
+                $ids[] = (int) $created['term_id'];
+                continue;
+            }
+            $ids[] = (int) $term->term_id;
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Maps the attribute keys sent by the editor (attribute labels) to the keys WooCommerce stores on variations.
+     *
+     * @return array<string, string> Sanitized label or name => stored attribute key.
+     */
+    private static function variation_attribute_keys(WC_Product_Variable $parent): array {
+        $keys = [];
+
+        foreach ($parent->get_attributes() as $attribute) {
+            if (!$attribute instanceof WC_Product_Attribute) {
+                continue;
+            }
+            $name = $attribute->get_name();
+            $stored = $attribute->is_taxonomy() ? $name : sanitize_title($name);
+            $keys[sanitize_title($name)] = $stored;
+            $keys[sanitize_title(wc_attribute_label($name))] = $stored;
+        }
+
+        return $keys;
+    }
+
     /** @param array<int, array<string, mixed>> $rows */
     private static function save_variations(WC_Product_Variable $parent, array $rows): void {
         $kept_ids = [];
+        $attribute_keys = self::variation_attribute_keys($parent);
 
         foreach ($rows as $row) {
             $variation_id = absint($row['id'] ?? 0);
@@ -1196,7 +1321,10 @@ final class SGPS_Product_Manager {
 
             $variation = new WC_Product_Variation($variation_id);
             $variation->set_parent_id($parent->get_id());
-            $variation->set_status($parent->get_status() === 'publish' ? 'publish' : 'private');
+            // Variations are enabled by default; WooCommerce already hides them while the parent is a draft.
+            // Only a variation that was disabled before stays disabled until the product is published.
+            $keep_disabled = $variation_id && $variation->get_status('edit') === 'private' && $parent->get_status() !== 'publish';
+            $variation->set_status($keep_disabled ? 'private' : 'publish');
             $variation->set_sku(sanitize_text_field($row['sku'] ?? ''));
             $variation_image_id = absint($row['image_id'] ?? 0);
             if ($variation_image_id && !wp_attachment_is_image($variation_image_id)) {
@@ -1206,11 +1334,20 @@ final class SGPS_Product_Manager {
 
             $variation_attributes = [];
             foreach ((array) ($row['attributes'] ?? []) as $name => $value) {
-                $variation_attributes[sanitize_title($name)] = sanitize_text_field($value);
+                $key = $attribute_keys[sanitize_title($name)] ?? sanitize_title($name);
+                $value = sanitize_text_field($value);
+                if ($value !== '' && taxonomy_exists($key)) {
+                    $term = self::find_attribute_term($key, $value);
+                    $value = $term ? $term->slug : sanitize_title($value);
+                }
+                $variation_attributes[$key] = $value;
             }
             $variation->set_attributes($variation_attributes);
             self::apply_price_and_stock($variation, $row);
-            $variation->save();
+            // Saving every one of hundreds of variations is slow, so only write the ones that changed.
+            if (!$variation_id || $variation->get_changes()) {
+                $variation->save();
+            }
             SGPS_Tiered_Pricing_Integration::save_tiers($variation->get_id(), (array) ($row['tier_prices'] ?? []));
             $kept_ids[] = $variation->get_id();
         }

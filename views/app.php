@@ -290,6 +290,7 @@ $sgps_height_label = sprintf(__('Height (%s)', 'stillgrey-product-studio'), $sgp
                                 <div class="sgps-category-picker" data-category-picker></div>
                                 <div class="sgps-category-create">
                                     <input type="text" data-new-category-input aria-label="<?php esc_attr_e('Add a new category', 'stillgrey-product-studio'); ?>" placeholder="<?php esc_attr_e('e.g. Aquarium plants', 'stillgrey-product-studio'); ?>">
+                                    <select data-new-category-parent aria-label="<?php esc_attr_e('Parent category', 'stillgrey-product-studio'); ?>"><option value=""><?php esc_html_e('No parent', 'stillgrey-product-studio'); ?></option></select>
                                     <button class="sgps-button sgps-button--quiet" type="button" data-action="add-category"><?php esc_html_e('Add category', 'stillgrey-product-studio'); ?></button>
                                 </div>
                                 <small><?php esc_html_e('Select existing categories or create a new one.', 'stillgrey-product-studio'); ?></small>
@@ -319,6 +320,18 @@ $sgps_height_label = sprintf(__('Height (%s)', 'stillgrey-product-studio'), $sgp
                                 <div class="sgps-field"><label for="sgps-length"><?php echo esc_html($sgps_length_label); ?></label><input id="sgps-length" name="length" inputmode="decimal"></div>
                                 <div class="sgps-field"><label for="sgps-width"><?php echo esc_html($sgps_width_label); ?></label><input id="sgps-width" name="width" inputmode="decimal"></div>
                                 <div class="sgps-field"><label for="sgps-height"><?php echo esc_html($sgps_height_label); ?></label><input id="sgps-height" name="height" inputmode="decimal"></div>
+                            </div>
+                        </section>
+                        <section class="sgps-card sgps-form-card">
+                            <h3 data-water-heading><?php esc_html_e('Water parameters & size', 'stillgrey-product-studio'); ?></h3>
+                            <p><?php esc_html_e('Leave empty to hide. Uses the existing pH and temperature custom meta fields.', 'stillgrey-product-studio'); ?></p>
+                            <div class="sgps-field-grid sgps-field-grid--2">
+                                <?php foreach (SGPS_Water_Parameters::fields() as $key => $field) : ?>
+                                    <div class="sgps-field" data-water-field="<?php echo esc_attr($key); ?>" hidden>
+                                        <label for="sgps-<?php echo esc_attr($key); ?>"><?php echo esc_html($field['label']); ?></label>
+                                        <input id="sgps-<?php echo esc_attr($key); ?>" name="<?php echo esc_attr($key); ?>" type="number" inputmode="decimal" min="0" max="<?php echo esc_attr($field['max']); ?>" step="any">
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
                         </section>
                     </form>

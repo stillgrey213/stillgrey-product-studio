@@ -9,7 +9,13 @@
   const body = document.querySelector("[data-sgps-fe-body]");
   const status = document.querySelector("[data-sgps-fe-status]");
   const saveButton = document.querySelector("[data-sgps-fe-save]");
-  const state = { product: null, categories: [], tags: [], loaded: false };
+  const state = {
+    product: null,
+    categories: [],
+    tags: [],
+    shippingClasses: [],
+    loaded: false,
+  };
   let lastFocus = null;
 
   const escapeHtml = (value) =>
@@ -135,6 +141,7 @@
       state.product = normaliseProduct(result.product);
       state.categories = result.categories || [];
       state.tags = result.tags || [];
+      state.shippingClasses = result.shipping_classes || [];
       state.loaded = true;
       render();
     } catch (error) {
@@ -163,6 +170,25 @@
 
   function render() {
     const product = state.product;
+    const waterInputs = Object.entries(
+      config.waterFields || {
+        _ab_ph_min: { label: "pH min", max: 14 },
+        _ab_ph_max: { label: "pH max", max: 14 },
+        _ab_temp_min: { label: "Temperature min (°C)", max: 40 },
+        _ab_temp_max: { label: "Temperature max (°C)", max: 40 },
+        _ab_size_max: { label: "Max adult size (cm)", max: 200 },
+      },
+    )
+      .filter(([key]) => Object.prototype.hasOwnProperty.call(product, key))
+      .map(([key, definition]) =>
+        field(
+          definition.label,
+          key,
+          product[key],
+          "number",
+          `step="any" min="0" max="${Number(definition.max)}"`,
+        ),
+      );
     const isVariable = product.type === "variable";
     body.innerHTML = `
       <form class="sgps-fe-form" data-sgps-fe-form>
@@ -184,8 +210,32 @@
         ${organisationSection()}
         ${isVariable ? variationSection() : simpleSection()}
 
+        ${
+          waterInputs.length
+            ? `<section class="sgps-fe-section">
+          <div class="sgps-fe-section__heading"><h3>${escapeHtml(config.strings.waterParameters || "Water parameters & size")}</h3></div>
+          <p>${escapeHtml(config.strings.waterHelp || "Leave empty to hide. Uses the existing pH and temperature custom meta fields.")}</p>
+          <div class="sgps-fe-grid sgps-fe-grid--2">
+            ${waterInputs.join("")}
+          </div>
+        </section>`
+            : ""
+        }
+
         <section class="sgps-fe-section">
           <div class="sgps-fe-section__heading"><h3>Shipping</h3></div>
+          ${select(
+            config.strings.shippingClass,
+            "shipping_class_id",
+            product.shipping_class_id || 0,
+            [
+              [0, config.strings.noShippingClass],
+              ...state.shippingClasses.map((shippingClass) => [
+                shippingClass.id,
+                shippingClass.name,
+              ]),
+            ],
+          )}
           <div class="sgps-fe-grid sgps-fe-grid--4">
             ${field(`Weight (${config.weightUnit})`, "weight", product.weight, "number", 'step="any" min="0"')}
             ${field(`Length (${config.dimensionUnit})`, "length", product.length, "number", 'step="any" min="0"')}
@@ -235,12 +285,19 @@
   function organisationSection() {
     const categoryIds = state.product.category_ids || [];
     const tagIds = state.product.tag_ids || [];
+    const categoryLabel = (category) => category.path || category.name;
+    const categoryOptions = state.categories
+      .map(
+        (category) =>
+          `<option value="${Number(category.id)}">${escapeHtml(categoryLabel(category))}</option>`,
+      )
+      .join("");
     const categories = state.categories
       .map(
         (category) => `
           <label class="sgps-fe-choice">
             <input type="checkbox" name="category_ids" value="${Number(category.id)}" ${categoryIds.includes(Number(category.id)) ? "checked" : ""}>
-            <span>${escapeHtml(category.name)}</span>
+            <span>${escapeHtml(categoryLabel(category))}</span>
           </label>`,
       )
       .join("");
@@ -256,6 +313,10 @@
     const categoryCreator = config.canManageTerms
       ? `<div class="sgps-fe-inline-create">
           <input type="text" data-new-category placeholder="New category name">
+          <select data-new-category-parent aria-label="Parent category">
+            <option value="">No parent</option>
+            ${categoryOptions}
+          </select>
           <button type="button" class="sgps-fe-button sgps-fe-button--small" data-action="create-category">Add category</button>
         </div>`
       : "";
@@ -485,10 +546,12 @@
 
   async function createCategory() {
     const input = body.querySelector("[data-new-category]");
+    const parentSelect = body.querySelector("[data-new-category-parent]");
     const name = input?.value.trim();
+    const parent = Number(parentSelect?.value || 0);
     if (!name) return;
     try {
-      const result = await api("create_category", { name });
+      const result = await api("create_category", { name, parent });
       syncDraft();
       if (
         !state.categories.some(
@@ -561,6 +624,18 @@
       length: value(form, "length"),
       width: value(form, "width"),
       height: value(form, "height"),
+      shipping_class_id: Number(value(form, "shipping_class_id") || 0),
+      ...Object.fromEntries(
+        [
+          "_ab_ph_min",
+          "_ab_ph_max",
+          "_ab_temp_min",
+          "_ab_temp_max",
+          "_ab_size_max",
+        ]
+          .filter((key) => form.elements.namedItem(key))
+          .map((key) => [key, value(form, key)]),
+      ),
       category_ids: Array.from(
         form.querySelectorAll('[name="category_ids"]:checked'),
       ).map((input) => Number(input.value)),

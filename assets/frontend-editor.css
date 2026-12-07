@@ -249,7 +249,8 @@ html.sgps-fe-open {
 .sgps-fe-field input,
 .sgps-fe-field select,
 .sgps-fe-field textarea,
-.sgps-fe-inline-create input {
+.sgps-fe-inline-create input,
+.sgps-fe-inline-create select {
   width: 100%;
   min-height: 42px;
   margin: 0;
@@ -271,6 +272,7 @@ html.sgps-fe-open {
 .sgps-fe-field select:focus,
 .sgps-fe-field textarea:focus,
 .sgps-fe-inline-create input:focus,
+.sgps-fe-inline-create select:focus,
 .sgps-fe-rich-text:focus {
   outline: 3px solid rgba(23, 107, 75, 0.15);
   border-color: var(--sgps-fe-green);
@@ -499,7 +501,7 @@ html.sgps-fe-open {
 
 .sgps-fe-inline-create {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.8fr) auto;
   gap: 8px;
   margin-top: 10px;
 }
@@ -616,6 +618,10 @@ html.sgps-fe-open {
   .sgps-fe-grid--3,
   .sgps-fe-grid--4,
   .sgps-fe-media-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sgps-fe-inline-create {
     grid-template-columns: 1fr;
   }
 

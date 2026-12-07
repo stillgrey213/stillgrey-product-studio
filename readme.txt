@@ -4,7 +4,7 @@ Tags: woocommerce, product editor, frontend editor, stock management, variable p
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,6 +19,7 @@ It gives store teams a clear, focused workspace for everyday WooCommerce product
 Use it to:
 
 * Create simple and variable products.
+* Edit product pH, temperature and maximum adult size using existing custom meta fields (_ab_ph_min, _ab_ph_max, _ab_temp_min, _ab_temp_max and _ab_size_max). Fields appear individually when present on the product; new products offer fields already used in the store. Displaying these values on shop cards requires your existing integration.
 * Edit names, descriptions, prices, stock, SKUs, categories, product tags, shipping classes and dimensions.
 * Create product categories without leaving the product editor.
 * Mark simple products as virtual when no physical shipping is required.
@@ -70,6 +71,37 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.3.0 =
+
+* Variable products that use global WooCommerce attributes (for example Colour or Size) can now be edited in Product Studio.
+* Global attribute names stay linked to their taxonomy, and new options become attribute terms so shop filters keep working.
+* Editing a draft no longer disables its variations (new and existing variations stay enabled), and unchanged variations are skipped when saving.
+* Asks before generating more than 20 new variations.
+
+= 1.2.7 =
+* Add maximum adult size (cm) editing for the existing _ab_size_max product meta (greater than 0, up to 200 cm).
+* Show each pH, temperature and size field only when that meta key exists on the parent product. Hide the entire section when no supported meta exists.
+* For new products, offer only the custom meta fields already used by products in that store. Clearing a value removes its meta key.
+
+= 1.2.6 =
+* Show newest-created products first in the catalogue instead of most recently edited products.
+* Keep ordering stable for products with identical creation dates.
+
+= 1.2.5 =
+* Add pH minimum/maximum and temperature minimum/maximum editing in the admin workspace and storefront editor.
+* Read and save existing water-parameter custom meta, with range validation and support for clearing values.
+* Preserve water parameters when older clients omit these fields.
+
+= 1.2.4 =
+
+* Added shipping class selection to the frontend quick editor on product pages, including the option to remove a shipping class.
+* Preserved the selected shipping class when updating images, categories or variations before saving.
+
+= 1.2.3 =
+
+* Added an optional parent-category selector when creating product categories in Product Studio.
+* Added the same parent-category workflow to the frontend quick editor and displays complete category paths for nested categories.
 
 = 1.2.2 =
 
