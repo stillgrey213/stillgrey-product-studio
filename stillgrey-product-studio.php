@@ -3,7 +3,7 @@
  * Plugin Name: Stillgrey Product Manager for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
  * Description: A user-friendly WooCommerce product editor for adding products, managing stock and editing from the frontend or WordPress admin.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Stillgrey Design
@@ -22,7 +22,7 @@ require_once __DIR__ . '/includes/class-sgps-tiered-pricing-integration.php';
 require_once __DIR__ . '/includes/class-sgps-water-parameters.php';
 
 final class SGPS_Product_Manager {
-    public const VERSION = '1.3.0';
+    public const VERSION = '1.4.0';
     private const PAGE_SLUG = 'stillgrey-product-studio';
     private const NONCE_ACTION = 'sgps_admin';
     private static int $frontend_product_id = 0;
@@ -194,6 +194,7 @@ final class SGPS_Product_Manager {
             'dimensionUnit' => get_option('woocommerce_dimension_unit', 'cm'),
             'canManageTerms'=> current_user_can('manage_product_terms'),
             'waterFields'   => SGPS_Water_Parameters::fields(),
+            'productOptions' => self::product_options(),
             'strings'       => [
                 'loading'       => __('Loading product…', 'stillgrey-product-studio'),
                 'saving'        => __('Saving…', 'stillgrey-product-studio'),
@@ -222,6 +223,45 @@ final class SGPS_Product_Manager {
         $view_path = __DIR__ . '/views/frontend-editor.php';
         if (is_readable($view_path)) {
             include $view_path;
+        }
+    }
+
+    /**
+     * Extra yes/no product options supplied by the store, for example "Special order".
+     * Nothing is shown unless the sgps_product_options filter returns at least one option.
+     *
+     * @return array<string, array{label: string, help: string}> Options keyed by product meta key.
+     */
+    public static function product_options(): array {
+        $options = [];
+        foreach ((array) apply_filters('sgps_product_options', []) as $key => $option) {
+            if (!is_string($key) || $key === '' || $key !== sanitize_key($key) || !is_array($option) || empty($option['label'])) {
+                continue;
+            }
+            $options[$key] = [
+                'label' => (string) $option['label'],
+                'help'  => (string) ($option['help'] ?? ''),
+            ];
+        }
+        return $options;
+    }
+
+    /** @return array<string, bool> */
+    private static function read_product_options(WC_Product $product): array {
+        $values = [];
+        foreach (self::product_options() as $key => $option) {
+            $values[$key] = $product->get_meta($key, true, 'edit') === 'yes';
+        }
+        return $values;
+    }
+
+    /** Omitted options are left untouched. @param array<string, mixed> $payload */
+    private static function apply_product_options(WC_Product $product, array $payload): void {
+        $values = is_array($payload['product_options'] ?? null) ? $payload['product_options'] : [];
+        foreach (self::product_options() as $key => $option) {
+            if (array_key_exists($key, $values)) {
+                $product->update_meta_data($key, $values[$key] === true ? 'yes' : 'no');
+            }
         }
     }
 
@@ -758,6 +798,7 @@ final class SGPS_Product_Manager {
         $data = self::serialize_product_summary($product);
         $data += SGPS_Water_Parameters::read($product);
         $data += [
+            'product_options'   => (object) self::read_product_options($product),
             'description'       => $product->get_description(),
             'short_description' => $product->get_short_description(),
             'regular_price'     => $product->get_regular_price(),
@@ -1015,6 +1056,7 @@ final class SGPS_Product_Manager {
         $product->set_width(wc_format_decimal($payload['width'] ?? ''));
         $product->set_height(wc_format_decimal($payload['height'] ?? ''));
         SGPS_Water_Parameters::apply($product, $water_parameters);
+        self::apply_product_options($product, $payload);
 
         if ($type === 'simple') {
             self::apply_price_and_stock($product, $payload);

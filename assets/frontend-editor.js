@@ -236,6 +236,15 @@
               ]),
             ],
           )}
+          ${Object.entries(config.productOptions || {})
+            .map(([key, option]) =>
+              checkbox(
+                option.label,
+                `product_option_${key}`,
+                product.product_options?.[key],
+              ),
+            )
+            .join("")}
           <div class="sgps-fe-grid sgps-fe-grid--4">
             ${field(`Weight (${config.weightUnit})`, "weight", product.weight, "number", 'step="any" min="0"')}
             ${field(`Length (${config.dimensionUnit})`, "length", product.length, "number", 'step="any" min="0"')}
@@ -625,6 +634,12 @@
       width: value(form, "width"),
       height: value(form, "height"),
       shipping_class_id: Number(value(form, "shipping_class_id") || 0),
+      product_options: Object.fromEntries(
+        Object.keys(config.productOptions || {}).map((key) => [
+          key,
+          checked(form, `product_option_${key}`),
+        ]),
+      ),
       ...Object.fromEntries(
         [
           "_ab_ph_min",

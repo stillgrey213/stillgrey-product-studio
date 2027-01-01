@@ -4,7 +4,7 @@ Tags: woocommerce, product editor, frontend editor, stock management, variable p
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,10 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.4.0 =
+
+* Stores can add their own yes/no product options (for example "Special order") to Product Studio and the frontend quick editor with the sgps_product_options filter. Values are saved as product meta. Nothing changes for stores that do not use the filter.
 
 = 1.3.0 =
 

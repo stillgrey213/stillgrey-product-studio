@@ -315,6 +315,12 @@ $sgps_height_label = sprintf(__('Height (%s)', 'stillgrey-product-studio'), $sgp
                                     <span><strong><?php esc_html_e('Virtual product', 'stillgrey-product-studio'); ?></strong><small><?php esc_html_e('No physical shipping is required.', 'stillgrey-product-studio'); ?></small></span>
                                 </label>
                             </div>
+                            <?php foreach (SGPS_Product_Manager::product_options() as $sgps_option_key => $sgps_option) : ?>
+                                <label class="sgps-check-row">
+                                    <input type="checkbox" data-product-option="<?php echo esc_attr($sgps_option_key); ?>">
+                                    <span><strong><?php echo esc_html($sgps_option['label']); ?></strong><small><?php echo esc_html($sgps_option['help']); ?></small></span>
+                                </label>
+                            <?php endforeach; ?>
                             <div class="sgps-field-grid sgps-field-grid--4">
                                 <div class="sgps-field"><label for="sgps-weight"><?php echo esc_html($sgps_weight_label); ?></label><input id="sgps-weight" name="weight" inputmode="decimal" placeholder="0.00"></div>
                                 <div class="sgps-field"><label for="sgps-length"><?php echo esc_html($sgps_length_label); ?></label><input id="sgps-length" name="length" inputmode="decimal"></div>
