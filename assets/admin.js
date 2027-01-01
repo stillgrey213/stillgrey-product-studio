@@ -1079,6 +1079,11 @@
     setDescriptionEditor(state.current.description);
     setField("manage_stock", state.current.manage_stock);
     setField("virtual", state.current.virtual);
+    $$("[data-product-option]", form).forEach((input) => {
+      input.checked = Boolean(
+        state.current.product_options?.[input.dataset.productOption],
+      );
+    });
     const typeField = $(`[name="type"][value="${state.current.type}"]`, form);
     if (typeField) typeField.checked = true;
     $$('[name="category_ids"]', form).forEach((checkbox) => {
@@ -1620,6 +1625,12 @@
       weight: value("weight"),
       virtual: type === "simple" && checked("virtual"),
       shipping_class_id: Number(value("shipping_class_id") || 0),
+      product_options: Object.fromEntries(
+        $$("[data-product-option]", form).map((input) => [
+          input.dataset.productOption,
+          input.checked,
+        ]),
+      ),
       ...Object.fromEntries(
         $$("[data-water-field] input:not(:disabled)", form).map((input) => [
           input.name,
