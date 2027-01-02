@@ -111,30 +111,31 @@ $sgps_height_label = sprintf(__('Height (%s)', 'stillgrey-product-studio'), $sgp
                 </div>
 
                 <div class="sgps-metrics" data-od-id="catalogue-summary">
-                    <article class="sgps-metric">
+                    <button class="sgps-metric is-active" type="button" data-status="all" aria-pressed="true">
                         <span class="sgps-metric__icon sgps-metric__icon--green"><svg><use href="#sgps-icon-products"></use></svg></span>
-                        <div><p><?php esc_html_e('All products', 'stillgrey-product-studio'); ?></p><strong data-count="all">—</strong></div>
-                    </article>
-                    <article class="sgps-metric">
+                        <span><span class="sgps-metric__label"><?php esc_html_e('All products', 'stillgrey-product-studio'); ?></span><strong data-count="all">—</strong></span>
+                    </button>
+                    <button class="sgps-metric" type="button" data-status="publish" aria-pressed="false">
                         <span class="sgps-metric__icon sgps-metric__icon--mint"><svg><use href="#sgps-icon-check"></use></svg></span>
-                        <div><p><?php esc_html_e('Published', 'stillgrey-product-studio'); ?></p><strong data-count="published">—</strong></div>
-                    </article>
-                    <article class="sgps-metric">
+                        <span><span class="sgps-metric__label"><?php esc_html_e('Published', 'stillgrey-product-studio'); ?></span><strong data-count="published">—</strong></span>
+                    </button>
+                    <button class="sgps-metric" type="button" data-status="draft" aria-pressed="false">
                         <span class="sgps-metric__icon sgps-metric__icon--sand"><svg><use href="#sgps-icon-edit"></use></svg></span>
-                        <div><p><?php esc_html_e('Drafts', 'stillgrey-product-studio'); ?></p><strong data-count="draft">—</strong></div>
-                    </article>
-                    <article class="sgps-metric">
+                        <span><span class="sgps-metric__label"><?php esc_html_e('Drafts', 'stillgrey-product-studio'); ?></span><strong data-count="draft">—</strong></span>
+                    </button>
+                    <button class="sgps-metric" type="button" data-status="outofstock" aria-pressed="false">
                         <span class="sgps-metric__icon sgps-metric__icon--rose">!</span>
-                        <div><p><?php esc_html_e('Out of stock', 'stillgrey-product-studio'); ?></p><strong data-count="out_of_stock">—</strong></div>
-                    </article>
+                        <span><span class="sgps-metric__label"><?php esc_html_e('Out of stock', 'stillgrey-product-studio'); ?></span><strong data-count="out_of_stock">—</strong></span>
+                    </button>
                 </div>
 
                 <section class="sgps-card sgps-catalogue" data-od-id="product-table">
                     <div class="sgps-catalogue__toolbar">
-                        <div class="sgps-tabs" role="tablist" aria-label="<?php esc_attr_e('Product status', 'stillgrey-product-studio'); ?>">
-                            <button class="is-active" type="button" data-status="all"><?php esc_html_e('All', 'stillgrey-product-studio'); ?></button>
-                            <button type="button" data-status="publish"><?php esc_html_e('Published', 'stillgrey-product-studio'); ?></button>
-                            <button type="button" data-status="draft"><?php esc_html_e('Drafts', 'stillgrey-product-studio'); ?></button>
+                        <div class="sgps-tabs" role="group" aria-label="<?php esc_attr_e('Product status', 'stillgrey-product-studio'); ?>">
+                            <button class="is-active" type="button" data-status="all" aria-pressed="true"><?php esc_html_e('All', 'stillgrey-product-studio'); ?></button>
+                            <button type="button" data-status="publish" aria-pressed="false"><?php esc_html_e('Published', 'stillgrey-product-studio'); ?></button>
+                            <button type="button" data-status="draft" aria-pressed="false"><?php esc_html_e('Drafts', 'stillgrey-product-studio'); ?></button>
+                            <button type="button" data-status="outofstock" aria-pressed="false"><?php esc_html_e('Out of stock', 'stillgrey-product-studio'); ?></button>
                         </div>
                         <div class="sgps-filter-row">
                             <label class="sgps-select-wrap">

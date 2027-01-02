@@ -348,6 +348,12 @@
     return product;
   }
 
+  function matchesStatusFilter(product, status) {
+    if (status === "all") return true;
+    if (status === "outofstock") return product.stock_status === "outofstock";
+    return product.status === status;
+  }
+
   function mockProductCounts() {
     const countStatus = (status) =>
       previewData.products.filter((product) => product.status === status)
@@ -382,8 +388,8 @@
     if (action === "list_products") {
       let products = previewData.products.slice();
       if (payload.status && payload.status !== "all")
-        products = products.filter(
-          (product) => product.status === payload.status,
+        products = products.filter((product) =>
+          matchesStatusFilter(product, payload.status),
         );
       if (payload.category) {
         const category = previewData.categories.find(
@@ -1857,8 +1863,7 @@
       const existing = state.products.findIndex(
         (item) => Number(item.id) === Number(result.summary.id),
       );
-      const matchesStatus =
-        state.status === "all" || result.summary.status === state.status;
+      const matchesStatus = matchesStatusFilter(result.summary, state.status);
       if (existing >= 0 && matchesStatus)
         state.products[existing] = result.summary;
       else if (existing >= 0) state.products.splice(existing, 1);
@@ -1941,7 +1946,10 @@
     }
   }
 
+  let latestListRequest = 0;
+
   async function loadProducts(includeCounts = true) {
+    const request = ++latestListRequest;
     const list = $("[data-product-list]");
     list.innerHTML = `<div class="sgps-skeleton-row"></div><div class="sgps-skeleton-row"></div><div class="sgps-skeleton-row"></div>`;
     try {
@@ -1953,6 +1961,7 @@
         search: state.search,
         include_counts: includeCounts,
       });
+      if (request !== latestListRequest) return;
       state.products = result.products || [];
       state.page = Number(result.page || 1);
       state.pages = Number(result.pages || 1);
@@ -1962,6 +1971,7 @@
       }
       renderProducts();
     } catch (error) {
+      if (request !== latestListRequest) return;
       notify(error.message, "error");
       list.innerHTML = `
         <div class="sgps-empty">
@@ -2227,10 +2237,12 @@
     if (templateTarget) applyTemplate(templateTarget.dataset.templateId);
     const statusTarget = event.target.closest("[data-status]");
     if (statusTarget) {
-      $$("[data-status]").forEach((button) =>
-        button.classList.toggle("is-active", button === statusTarget),
-      );
       state.status = statusTarget.dataset.status;
+      $$("[data-status]").forEach((button) => {
+        const isActive = button.dataset.status === state.status;
+        button.classList.toggle("is-active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+      });
       state.page = 1;
       loadProducts();
     }

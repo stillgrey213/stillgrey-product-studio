@@ -3,7 +3,7 @@
  * Plugin Name: Stillgrey Product Manager for WooCommerce
  * Plugin URI: https://github.com/stillgrey213/stillgrey-product-studio
  * Description: A user-friendly WooCommerce product editor for adding products, managing stock and editing from the frontend or WordPress admin.
- * Version: 1.4.0
+ * Version: 1.4.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Stillgrey Design
@@ -22,7 +22,7 @@ require_once __DIR__ . '/includes/class-sgps-tiered-pricing-integration.php';
 require_once __DIR__ . '/includes/class-sgps-water-parameters.php';
 
 final class SGPS_Product_Manager {
-    public const VERSION = '1.4.0';
+    public const VERSION = '1.4.1';
     private const PAGE_SLUG = 'stillgrey-product-studio';
     private const NONCE_ACTION = 'sgps_admin';
     private static int $frontend_product_id = 0;
@@ -513,7 +513,7 @@ final class SGPS_Product_Manager {
 
         $query_args = [
             'post_type'      => 'product',
-            'post_status'    => $status === 'all' ? ['publish', 'draft', 'pending', 'private'] : [$status],
+            'post_status'    => in_array($status, ['all', 'outofstock'], true) ? ['publish', 'draft', 'pending', 'private'] : [$status],
             'posts_per_page' => $per_page,
             'paged'          => $page,
             'orderby'        => ['date' => 'DESC', 'ID' => 'DESC'],
@@ -535,6 +535,13 @@ final class SGPS_Product_Manager {
                 'taxonomy' => 'product_cat',
                 'field'    => 'term_id',
                 'terms'    => [absint($args['category'])],
+            ]];
+        }
+
+        if ($status === 'outofstock') {
+            $query_args['meta_query'] = [[ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- WooCommerce stores stock status in product metadata and this paginated filter is explicitly requested by the user.
+                'key'   => '_stock_status',
+                'value' => 'outofstock',
             ]];
         }
 
