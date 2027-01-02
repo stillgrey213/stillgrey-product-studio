@@ -4,7 +4,7 @@ Tags: woocommerce, product editor, frontend editor, stock management, variable p
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -71,6 +71,11 @@ No. The tier-pricing section only appears when the supported U2Code plugin is ac
 No. The plugin does not make external requests and does not send catalogue or usage data to Stillgrey Design.
 
 == Changelog ==
+
+= 1.4.1 =
+
+* The summary cards in Product Studio (All products, Published, Drafts, Out of stock) are now clickable and filter the product list.
+* New "Out of stock" filter next to All, Published and Drafts.
 
 = 1.4.0 =
 

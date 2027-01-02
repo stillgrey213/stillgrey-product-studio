@@ -452,6 +452,18 @@ body.toplevel_page_stillgrey-product-studio #wpbody-content > .error {
   border-radius: 15px;
   background: #fff;
   box-shadow: 0 7px 24px rgba(20, 57, 44, 0.04);
+  color: inherit;
+  text-align: left;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.sgps-metric:hover {
+  border-color: var(--sgps-leaf);
+}
+.sgps-metric.is-active {
+  border-color: var(--sgps-leaf);
+  box-shadow: 0 0 0 1px var(--sgps-leaf);
 }
 .sgps-metric__icon {
   display: grid;
@@ -482,7 +494,8 @@ body.toplevel_page_stillgrey-product-studio #wpbody-content > .error {
   color: var(--sgps-danger);
   font-weight: 900;
 }
-.sgps-metric p {
+.sgps-metric__label {
+  display: block;
   margin: 0 0 2px;
   color: var(--sgps-muted);
   font-size: 11px;
